@@ -10,6 +10,30 @@ from typing import List, Optional
 
 import pronouncing
 
+_VOWEL_EQUIVALENTS = {
+    "AO": "AA",
+}
+
+
+def _normalize_rhyme_key(pronunciation: str) -> str:
+    """
+    Get a rhyme key from a pronunciation, normalizing dialectal vowel variants.
+    """
+    rp = pronouncing.rhyming_part(pronunciation)
+    if not rp:
+        return rp
+    tokens = rp.split()
+    result = []
+    for tok in tokens:
+        if tok and tok[0] in "AEIOU":
+            stress = tok[-1] if tok[-1].isdigit() else ""
+            base = tok[:-1] if stress else tok
+            canon = _VOWEL_EQUIVALENTS.get(base, base)
+            result.append(canon + stress)
+        else:
+            result.append(tok)
+    return " ".join(result)
+
 
 def clean_word(word: str) -> str:
     """
@@ -137,11 +161,14 @@ def do_words_rhyme(word1: str, word2: str) -> bool:
     if cleaned1 == cleaned2:
         return True
 
-    rhyming_part1 = get_rhyming_part(cleaned1)
-    rhyming_part2 = get_rhyming_part(cleaned2)
+    phones1 = get_pronunciations(cleaned1)
+    phones2 = get_pronunciations(cleaned2)
 
-    if rhyming_part1 and rhyming_part2:
-        return rhyming_part1 == rhyming_part2
+    if phones1 and phones2:
+        rp1 = _normalize_rhyme_key(phones1[0])
+        rp2 = _normalize_rhyme_key(phones2[0])
+        if rp1 and rp2:
+            return rp1 == rp2
 
     rhymes = pronouncing.rhymes(cleaned1)
 
@@ -185,10 +212,11 @@ def get_rhyme_label(line: str) -> Optional[str]:
     if word is None:
         return None
 
-    rhyming_part = get_rhyming_part(word)
-
-    if rhyming_part:
-        return rhyming_part
+    phones = get_pronunciations(word)
+    if phones:
+        rp = _normalize_rhyme_key(phones[0])
+        if rp:
+            return rp
 
     return word[-3:] if len(word) >= 3 else word
 
